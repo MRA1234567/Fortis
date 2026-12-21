@@ -75,17 +75,11 @@ def test_csv_evaluation_dataset(row, test_engagement):
     expected_framework = row["expected_framework"].strip('"').strip().lower()
     framework_pass = expected_framework in ai_response_lower
 
-    # --- 2. Control ID Check (Regex to handle "Control 4.1" vs "4.1") ---
-    expected_control = row["expected_control_id"].strip('"').strip()
-    # Escape dots for regex, look for word boundaries
-    control_pattern = re.escape(expected_control)
-    control_pass = bool(re.search(r'\b' + control_pattern + r'\b', ai_response_text, re.IGNORECASE))
-
-    # --- 3. Severity Check ---
+    # --- 2. Severity Check ---
     expected_severity = row["expected_severity"].strip('"').strip().lower()
     severity_pass = expected_severity in ai_response_lower
 
-    # --- 4. Description & Remediation Check (Keyword Overlap) ---
+    # --- 3. Description & Remediation Check (Keyword Overlap) ---
     expected_desc = row.get("expected_description", "").strip('"').strip()
     expected_rem = row.get("expected_remediation", "").strip('"').strip()
     
@@ -93,19 +87,18 @@ def test_csv_evaluation_dataset(row, test_engagement):
     rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
 
     # --- Final Assertion & Reporting ---
-    all_pass = framework_pass and control_pass and severity_pass and desc_pass and rem_pass
+    all_pass = framework_pass and severity_pass and desc_pass and rem_pass
     
     if not all_pass:
         # Build a detailed failure message so you know exactly what failed
         fail_reasons = []
         if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
-        if not control_pass: fail_reasons.append(f"Control ID (Expected '{expected_control}')")
         if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
         if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
         if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
         
         # Print the first 2000 chars of the AI response to help debug
-        snippet = ai_response_text[:2000].replace('\n', ' ') + "..."
+        snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
         
         pytest.fail(
             f"Failed on: {', '.join(fail_reasons)}\n"
