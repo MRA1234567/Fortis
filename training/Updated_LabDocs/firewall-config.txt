@@ -1,0 +1,53 @@
+! ============================================================
+! Network Edge Router Configuration
+! Device: rtr-edge-01
+! Last Modified: 2025-11-10
+! ============================================================
+
+! Global Configuration
+hostname rtr-edge-01
+enable secret cisco2024
+snmp-server community public RO
+logging host 10.0.0.50
+
+! ---- INTERFACES ----
+interface GigabitEthernet0/0
+ description WAN_Primary
+ ip address 198.51.100.10 255.255.255.0
+ no shutdown
+interface GigabitEthernet0/1
+ description LAN_Core
+ ip address 10.10.0.1 255.255.255.0
+ no shutdown
+ 
+! ---- ACCESS CONTROL LISTS ----
+ip access-list extended WAN_INBOUND
+ permit ip any any
+interface GigabitEthernet0/0
+ ip access-group WAN_INBOUND in
+ 
+! ---- NAT / PAT ----
+ip nat inside source list 1 interface GigabitEthernet0/0 overload
+access-list 1 permit 10.10.0.0 0.0.255.255
+
+! ---- VPN CONFIGURATION ----
+crypto isakmp policy 10
+ encryption des
+ hash md5
+ authentication pre-share
+ group 2
+crypto isakmp key P@ssw0rd123 address 0.0.0.0
+
+! ---- ROUTING ----
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+
+! ---- SERVICES ----
+line vty 0 4
+ transport input telnet ssh
+ login local
+username admin password 0 Admin123!
+ip http server
+ip ssh version 1
+
+! ---- LOGGING ----
+logging buffered 4096
