@@ -54,23 +54,34 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 4. llama-cpp-python: prebuilt CUDA wheel if GPU, else prebuilt CPU wheel
-#    (never builds from source - that needs MSVC/CMake which we can't assume)
+# (falls back to source build if MSVC/CMake is detected)
 $marker = Join-Path $PSScriptRoot ".llama-cuda-ok"
-$haveLlama = Invoke-Native { & $venvPy -c "import llama_cpp" 2>$null }
-if ($LASTEXITCODE -ne 0) {
+
+function Test-LlamaBackend {
+        $code = "import llama_cpp; llama_cpp.llama_backend_init()"
+        Invoke-Native { & $venvPy -c $code 2>$null } | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    }
+	
+$haveLlama = Test-LlamaBackend
+if (-not $haveLlama) {
     $hasNvidia = $false
     try {
         $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
         if ($smi) { & nvidia-smi -L | Out-Null; if ($LASTEXITCODE -eq 0) { $hasNvidia = $true } }
     } catch {}
 
+    # Enforce 64-bit compatibility
+    $pyArch = & $venvPy -c "import platform; print(platform.architecture()[0])"
+    if ($pyArch -ne "64bit") {
+        Write-Host "  [X] Python interpreter is 32-bit ($pyArch). llama-cpp-python requires 64-bit Python." -ForegroundColor Red
+        Write-Host "      Please install 64-bit Python and rerun setup." -ForegroundColor Yellow
+        Read-Host "  Press Enter to exit"
+        exit 1
+    }
+
     Write-Host "  [..] Installing the local AI engine (llama.cpp, ~200 MB)..."
     $ok = $false
-
-    function Test-LlamaImport {
-        Invoke-Native { & $venvPy -c "import llama_cpp" 2>$null } | Out-Null
-        return ($LASTEXITCODE -eq 0)
-    }
 
     if (Test-Path "$venvPy") {
         Invoke-Native {
@@ -82,7 +93,7 @@ if ($LASTEXITCODE -ne 0) {
     if ($hasNvidia) {
         Write-Host "       NVIDIA GPU detected - trying the CUDA wheel first..."
         & $venvPy -m pip install --disable-pip-version-check --quiet --only-binary :all: llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
-        if ((Test-LlamaImport)) { $ok = $true }
+        if ((Test-LlamaBackend)) { $ok = $true }
         if ($ok) {
             New-Item -ItemType File -Path $marker -Force | Out-Null
             Write-Host "  [ok] Engine installed (GPU-accelerated)"
@@ -95,7 +106,7 @@ if ($LASTEXITCODE -ne 0) {
     if (-not $ok) {
         Write-Host "       Trying the prebuilt CPU wheel (llama.cpp CPU index)..."
         & $venvPy -m pip install --disable-pip-version-check --quiet --only-binary :all: llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-        if ((Test-LlamaImport)) { $ok = $true }
+        if ((Test-LlamaBackend)) { $ok = $true }
         if ($ok) {
             Write-Host "  [ok] Engine installed (CPU)"
         } else {
@@ -116,13 +127,38 @@ if ($LASTEXITCODE -ne 0) {
         } catch {}
         if ($hasMsvc) {
             Write-Host "       No prebuilt wheel - compiling from source with the detected MSVC toolchain (needs CMake+nmake)..."
-            & $venvPy -m pip install --disable-pip-version-check --quiet llama-cpp-python
-            if ((Test-LlamaImport)) { $ok = $true }
+            
+            # Save existing environment variables
+            $prevCmakeArgs = $env:CMAKE_ARGS
+            $prevCmakeGenPlatform = $env:CMAKE_GENERATOR_PLATFORM
+            
+            try {
+                # Apply verified build configuration and enforce x64 architecture
+                $env:CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_AVX512=OFF"
+                $env:CMAKE_GENERATOR_PLATFORM = "x64"
+                
+                # Force source build, do not reuse cached/incompatible wheels
+                $prevEAP = $ErrorActionPreference
+                $ErrorActionPreference = "Continue"
+                $buildOutput = & $venvPy -m pip install --disable-pip-version-check --no-binary llama-cpp-python --no-cache-dir llama-cpp-python 2>&1
+                $ErrorActionPreference = $prevEAP
+                
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "       [X] Source build failed. Relevant output:" -ForegroundColor Red
+                    $buildOutput | Select-Object -Last 30 | ForEach-Object { Write-Host "       $_" -ForegroundColor Yellow }
+                } else {
+                    if ((Test-LlamaBackend)) { $ok = $true }
+                }
+            } finally {
+                # Clean up environment variables, restoring pre-existing values
+                if ($null -ne $prevCmakeArgs) { $env:CMAKE_ARGS = $prevCmakeArgs } else { Remove-Item Env:CMAKE_ARGS -ErrorAction SilentlyContinue }
+                if ($null -ne $prevCmakeGenPlatform) { $env:CMAKE_GENERATOR_PLATFORM = $prevCmakeGenPlatform } else { Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue }
+            }
         }
         if ($ok) {
             Write-Host "  [ok] Engine installed (CPU, built from source)"
         } else {
-            Write-Host "  [X] No prebuilt llama-cpp-python wheel for $(& $py --version) on this system." -ForegroundColor Red
+            Write-Host "  [X] No prebuilt llama-cpp-python wheel for $(& $py --version) on this system, and source build failed." -ForegroundColor Red
             Write-Host "      Options:" -ForegroundColor Yellow
             Write-Host "        1. Install Python 3.13 (has prebuilt wheels) and rerun setup." -ForegroundColor Yellow
             Write-Host "        2. Install Visual Studio Build Tools (Desktop development with C++) and rerun." -ForegroundColor Yellow
