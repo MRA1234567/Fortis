@@ -54,55 +54,52 @@ def test_engagement():
     print("\nCleanup: Test engagement deleted.")
 
 @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
-def test_csv_evaluation_dataset(row, test_engagement):
-    engagement_id = test_engagement
-    
-    # --- Upload File ---
-    files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
-    data = {"engagement_id": engagement_id}
-    upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
-    assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+def test_csv_evaluation_dataset(row):
+    # 1. Create a FRESH engagement for this specific test
+    eng_payload = {"client_name": "auto-eval-client", "engagement_name": f"test-{row['id']}"}
+    eng_res = requests.post(f"{FORTIS_API_BASE}/engagements", json=eng_payload)
+    assert eng_res.status_code == 200, f"Failed to create engagement for {row['id']}"
+    engagement_id = eng_res.json()["id"]
 
-    # --- Send Chat Prompt ---
-    chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
-    chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
-    assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
-    
-    ai_response_text = chat_res.json()["reply"]
-    ai_response_lower = ai_response_text.lower()
+    try:
+        # 2. Upload File
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
 
-    # --- 1. Framework Check (Case-insensitive substring) ---
-    expected_framework = row["expected_framework"].strip('"').strip().lower()
-    framework_pass = expected_framework in ai_response_lower
-
-    # --- 2. Severity Check ---
-    expected_severity = row["expected_severity"].strip('"').strip().lower()
-    severity_pass = expected_severity in ai_response_lower
-
-    # --- 3. Description & Remediation Check (Keyword Overlap) ---
-    expected_desc = row.get("expected_description", "").strip('"').strip()
-    expected_rem = row.get("expected_remediation", "").strip('"').strip()
-    
-    desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
-    rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
-
-    # --- Final Assertion & Reporting ---
-    all_pass = framework_pass and severity_pass and desc_pass and rem_pass
-    
-    if not all_pass:
-        # Build a detailed failure message so you know exactly what failed
-        fail_reasons = []
-        if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
-        if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
-        if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
-        if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+        # 3. Send Chat Prompt
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
         
-        # Print the first 2000 chars of the AI response to help debug
-        snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
-        
-        pytest.fail(
-            f"Failed on: {', '.join(fail_reasons)}\n"
-            f"AI Response Snippet: {snippet}"
-        )
-    else:
-        print(f"PASS: {row['id']}")
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # 4. Checks (Framework, Severity, Overlap)
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # 5. Assertion
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+        if not all_pass:
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+            
+            snippet = ai_response_text[:2000].replace('\n', ' ') + "..."
+            pytest.fail(f"Failed on: {', '.join(fail_reasons)}\nAI Response Snippet: {snippet}")
+
+    finally:
+        # 6. CLEANUP: Delete the engagement so the next test starts fresh
+        requests.delete(f"{FORTIS_API_BASE}/engagements/{engagement_id}")
