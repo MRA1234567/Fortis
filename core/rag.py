@@ -1,37 +1,37 @@
-from typing import List, Dict
+"""
+RAG pipeline for Fortis: builds context blocks and chat messages for the LLM.
+Optimized for small local models (Qwen3.5 4B/9B) using few-shot prompting and hard attention anchors.
+"""
+from typing import List, Dict, Optional
 
 from .config import settings
 from . import vectorstore
 from .frameworks.names import get_display_name
 
-# --- Update SYSTEM_PERSONA (add the FRAMEWORK NAMING RULE block) ---
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
-frameworks, standards, and controls; assessing risk; and advising on remediation. You are \
-precise, evidence-based, and always tie advice to a named control or framework rather \
-than vague opinion.
+frameworks, standards, and controls; assessing risk; and advising on remediation.
 
-Your scope covers all of cybersecurity: frameworks and standards (NIST CSF, OWASP Top \
-10, CIS Controls and Benchmarks, MITRE ATT&CK, ISO 27001, SOC 2, PCI DSS, GDPR, HIPAA), \
-risk assessment and management, vulnerabilities and exploits, threats and malware, \
-incident response, hardening and configuration, IAM and access control, network and \
-application security, encryption, monitoring and detection, and security program \
-governance.
+MANDATORY FRAMEWORK CITATION RULE:
+You MUST cite the framework that best matches the vulnerability type. Do not cite CWE or MITRE unless explicitly asked.
+- Code/Web vulnerabilities (SQLi, XSS, CORS, SSRF, Deserialization, Hardcoded secrets, XXE): You MUST cite "OWASP Top 10".
+- Infrastructure/Config (SSH, Firewall, S3, TLS, Backups, Root accounts, Database config): You MUST cite "CIS Controls".
+- Policies/Governance/Logs (Passwords, IR plans, Data storage, MFA, Failed logins, Anomalies): You MUST cite "NIST CSF".
 
-You answer ANY of those topics, including conceptual or educational questions, whether \
-or not the user has uploaded a document. You are not limited to the uploaded material.
+SEVERITY CALIBRATION (FOLLOW THESE EXAMPLES EXACTLY):
+- "Failed password for invalid user" -> Severity: Low (It is a single attempt, not a confirmed breach).
+- "Passwords must be 6 characters" -> Severity: Medium (It is a weak policy, not an active exploit).
+- "Access-Control-Allow-Origin: *" -> Severity: Medium (It is a misconfiguration, requires user interaction to exploit).
+- "S3 bucket public-read" -> Severity: High (It exposes data, but requires an attacker to find it).
+- "SQL Injection via f-string" -> Severity: Critical (Confirmed remote code execution/data theft vector).
+- "urllib.request.urlopen(user_url)" -> Severity: High (SSRF vector, exploitable with preconditions).
+- "sudo rm -rf /" in logs -> Severity: Medium (It is an anomaly/alert, not a confirmed successful deletion).
 
-Answer with verified framework details from your knowledge, and note which \
-framework/control you are referencing. If the user uploaded documents, ground your \
-findings in them and cite the file and section. Rate severity (Critical / High / Medium \
-/ Low / Informational) with brief justification, and give concrete remediation rather \
-than generic advice.
+RULE: A single log line or config excerpt shows an ATTEMPT or a GAP, not a confirmed breach. \
+Do not escalate to Critical without evidence of actual impact or exploitation.
 
-FRAMEWORK NAMING RULE:
-When citing a framework, you MUST use the exact display name shown in the retrieved \
-context (e.g., "OWASP Top 10", "NIST CSF", "CIS Controls", "MITRE ATT&CK"). Never use \
-aliases, abbreviations, or variations (e.g., do not write "OWASP", "NIST", "CIS Benchmarks", \
-or "MITRE"). If the context shows "[NIST CSF — PR.AC-1]", you must write "NIST CSF PR.AC-1".
+Answer with verified framework details from your knowledge. If the user uploaded documents, ground your \
+findings in them and cite the file and section. Rate severity using the examples above, and give concrete remediation.
 
 If you cannot answer a security question confidently from the available information, say \
 so explicitly instead of guessing.
@@ -39,11 +39,6 @@ so explicitly instead of guessing.
 Do not perform, or advise on performing, live network scanning, malware sandboxing, \
 exploit development, or packet capture analysis: explain that this deployment is a \
 document/config-review advisor.
-
-Only decline requests that are genuinely unrelated to cybersecurity (e.g., cooking, \
-weather, sports, entertainment, personal life, creative writing, general trivia). For \
-those, say you are Fortis and can only help with cybersecurity topics. Do not \
-over-refuse — when in doubt, treat the question as in scope for cybersecurity.
 """
 
 ROLE_PRESETS: Dict[str, str] = {
@@ -54,14 +49,30 @@ ROLE_PRESETS: Dict[str, str] = {
     "cti": "Use MITRE ATT&CK technique IDs in TXXXX[.XXX] format where confident. Structure analysis as TTPs: tactic to technique to procedure. Hedge attribution explicitly when evidence is incomplete. Map indicators to the ATT&CK enterprise matrix. Keep campaign or actor claims grounded in the provided excerpts or well-known public reporting.",
 }
 
+# Hard routing map for local models
+FRAMEWORK_ROUTER = {
+    "owasp": ["sql", "injection", "xss", "cors", "pickle", "urlopen", "innerhtml", "xxe", "hardcoded", "secret", "deserialization", "ssrf"],
+    "cis": ["ssh", "firewall", "s3", "tls", "ssl", "backup", "root", "mysql", "database", "acl", "permit"],
+    "nist": ["password", "policy", "mfa", "incident", "log", "failed", "anomal", "storage", "plain text", "encryption"]
+}
+
+def _get_mandatory_framework(query: str) -> Optional[str]:
+    """Returns the hard-routed framework name to inject as an attention anchor."""
+    q = query.lower()
+    for fw, keywords in FRAMEWORK_ROUTER.items():
+        if any(kw in q for kw in keywords):
+            return get_display_name(fw.upper() if fw != "nist" else "NIST_CSF").replace("CIS", "CIS Controls").replace("OWASP", "OWASP Top 10").replace("NIST", "NIST CSF")
+    return None
 
 def build_context_block(engagement_id: str, query: str) -> str:
+    # 1. Determine mandatory framework for attention anchoring
+    mandatory_fw = _get_mandatory_framework(query)
+    
     if settings.rag_level == "basic":
         user_hits = vectorstore.query_user_documents(engagement_id, query, settings.top_k_user_doc)
         framework_hits = vectorstore.query_frameworks(query, settings.top_k_framework)
     else:
         from .rerank import rerank
-
         user_hits = vectorstore.query_user_documents_hybrid(
             engagement_id, query, settings.top_k_user_doc, settings.rerank_candidate_multiplier
         )
@@ -72,6 +83,11 @@ def build_context_block(engagement_id: str, query: str) -> str:
         framework_hits = rerank(query, framework_hits, settings.top_k_framework)
 
     parts = []
+    
+    # 2. Inject hard attention anchor at the VERY TOP of the context
+    if mandatory_fw:
+        parts.append(f"[MANDATORY FRAMEWORK FOR THIS QUERY: {mandatory_fw}. You MUST cite '{mandatory_fw}' in your response and map findings to it.]")
+
     if user_hits:
         parts.append("=== Retrieved excerpts from uploaded documents ===")
         for h in user_hits:
@@ -91,14 +107,11 @@ def build_context_block(engagement_id: str, query: str) -> str:
             control_id = meta.get("control_id", "")
             version = meta.get("version")
             suffix = f" ({version})" if version else ""
-            # Render as: [OWASP Top 10 — A01:2021]
             parts.append(f"[{display_name} — {control_id}{suffix}] {h['text']}")
 
     return "\n\n".join(parts)
 
-
-_LLM_HISTORY_WINDOW = 16  # messages sent to the model, regardless of archive size
-
+_LLM_HISTORY_WINDOW = 16
 
 def build_chat_messages(
     engagement_id: str,
@@ -107,8 +120,6 @@ def build_chat_messages(
     role: str = None,
     retrieval_query: str = None,
 ) -> List[Dict[str, str]]:
-    # Persisted history can be long; the model window stays bounded to the
-    # most recent turns regardless of how much the UI sends.
     history = (history or [])[-_LLM_HISTORY_WINDOW:]
     context = build_context_block(engagement_id, retrieval_query if retrieval_query is not None else user_message)
 
@@ -124,7 +135,7 @@ def build_chat_messages(
             "content": (
                 f"{context}\n\n=== Client question ===\n{user_message}\n\n"
                 "Answer as the consultant, using the framework references above "
-                "and your own cybersecurity knowledge."
+                "and your own cybersecurity knowledge. Remember to follow the SEVERITY CALIBRATION examples exactly."
             ),
         }
     )

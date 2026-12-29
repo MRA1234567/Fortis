@@ -1,0 +1,151 @@
+============================================================================================= test session starts ==============================================================================================
+platform win32 -- Python 3.12.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\mehta\OneDrive\Documents\GitHub\Fortis\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\mehta\OneDrive\Documents\GitHub\Fortis
+plugins: anyio-4.16.0, huggingface_hub-2.8.0
+collected 20 items
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_001]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_001
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_002]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_002
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_003]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_003
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_004]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_004
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_005]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_005
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_006]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_006
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_007]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_007
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_008]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_008
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_009]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_009
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_010]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_010
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_011]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_012]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_013]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_013
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_014]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_014
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_015]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_015
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_016]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_017]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_017
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_018]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_018
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_019]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_019
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_020]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+
+=================================================================================================== FAILURES ===================================================================================================
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_011] _____________________________________________________________________________________
+E           Failed: Failed on: Severity (Expected 'high')
+E           AI Response Snippet: Based on the provided excerpt from **[test_eval_011.txt]**, specifically the line:  `GET /../../etc/passwd HTTP/1.1`  Here is the analysis, framed within the **NIST CSF (Cybersecurity Framework)** and mapped to the relevant controls.  ### **Analysis of the Web Server Log Entry**  **Vulnerability Type:** Server-Side Request Forgery (SSRF) **Severity:** Medium  **Reasoning:** The log entry shows a client making a request to a web server using the path `../../etc/passwd`. This is a classic SSRF vulnerability. An attacker can craft a malicious request to a web server to access files on the server's local filesystem, such as `/etc/passwd`, which contains system user and group information.  While the request itself is not confirmed as successful (we do not know if the server actually executed the path traversal or if the file was readable), the **configuration** of the web server to allow this path traversal is a critical misconfiguration. If the server is configured to allow arbitrary file paths (e.g., `AllowAll` or no specific restrictions), this configuration gap is exploitable. The severity is rated **Medium** because it represents a misconfiguration that requires an attacker to find the specific vulnerable endpoint and craft the payload, rather than a confirmed active breach or a critical system compromise.  ### **Mapping to NIST CSF Controls**  This finding directly impacts the **CSF (Cybersecurity Framework)** in the following ways:  #### **1. Incident Response (IR) — CSF IR.1** *   **Control:** **Respond to incidents.** *   **Mapping:** The presence of this log entry indicates a potential security incident or a configuration error that needs to be investigated. The organization must investigate the source of the request to determine if the server was compromised or if it was misconfigured to accept such requests. *   **Action:** Review the source IP of the request and the specific configuration settings of the web server to determine if the SSRF vulnerability was exploited.  #### **2. Risk Management — CSF CM.1** *   **Control:** **Manage risk.** *   **Mapping:** This is a configuration gap that increases the risk of unauthorized access to sensitive system files. The organization must assess the risk associated with this misconfiguration and implement controls to mitigate it. *   **Action:** Implement strict file path restrictions in the web server configuration to prevent path traversal attacks.  #### **3. Compliance — CSF CC.1** *   **Control:** **Compliance.** *   **Mapping:** This finding suggests a failure to follow security best practices regarding web server configurations. *   **Action:** Update the web server configuration to enforce strict file path restrictions (e.g., `AllowNone` or specific allowed paths) to ensure compliance with security standards.  ### **Remediation Recommendations**  To mitigate this risk and align with the **NIST CSF** framework, the following steps are required:  1.  **Immediate Configuration Change:**     *   Modify the web server configuration to explicitly **deny** requests for sensitive system files (e.g., `/etc/passwd`, `/etc/shadow`, `/var/log`).     *   Implement a strict **AllowNone** policy for file paths to ensure no arbitrary file access is permitted.     *   *Example:* If using Nginx, ensure the `location /` block does not allow file access via `location ~ \.php$` or similar patterns that might allow file system traversal.  2.  **Enhance Logging (CIS Control 8.1):**     *   Ensure the web server's logging is enabled and configured to capture all HTTP requests, including those involving path traversal attempts.     *   Align with **CIS Controls 8.1** by defining a logging process that captures these specific events for audit trail purposes.  3.  **Access Control (OWASP Top 10 Context):**     *   While the primary framework is NIST CSF, this finding also aligns with **OWASP Top 10** regarding **Server-Side Request Forgery**. Ensure that the web server is not configured to allow requests to internal network resources (e.g., `http://169.254.169.254/latest/meta-data/` or internal API endpoints) unless explicitly whitelisted.  4.  **Validation:**     *   Test the remediation by attempting to access the vulnerable path from a controlled environment to verify that the server rejects the request or logs it appropriately without executing the file access.  **Summary:** The log entry reveals a **Medium** severity SSRF configuration gap. The **NIST CSF** requires the organization to manage this risk through **Risk Management (CM.1)** and **Compliance (CC.1)** by enforcing strict file path restrictions on the web server....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_012] _____________________________________________________________________________________
+E           Failed: Failed on: Framework (Expected 'nist csf'), Severity (Expected 'high')
+E           AI Response Snippet: Based on the retrieved excerpt from **[test_eval_012.txt]**, the backup strategy presents a significant security gap regarding media protection and storage location.  ### **Assessment Findings**  The current configuration saves database backups directly to the **C: drive** on the same server as the application data. This configuration fails to meet the core requirements of **CIS Controls v8.1 Control 7.1**, which mandates the establishment of a data management process that includes reviewing and updating documentation annually.  Furthermore, storing backups on the same physical drive as the primary data creates a critical vulnerability. If the primary server is compromised, the backups are immediately exposed to the same attack surface, and the server may be wiped or rendered inaccessible before the backups are secured. This violates **CIS Control 3.1**, which requires maintaining a data management process for enterprise assets. Additionally, **ISO/IEC 27001 A.7.10** requires that storage media, including backups, are managed and protected throughout their lifecycle; storing them on the same drive as the primary data does not ensure this protection.  ### **Severity Rating**  **Severity: Medium**  *Reasoning:* This is a configuration gap (misconfiguration) rather than an active exploitation. An attacker cannot currently access the data without first discovering the backup location and then performing a specific recovery action. It requires a user to review the configuration and change the storage path to remediate the issue.  ### **Remediation Plan**  To align with **CIS Control 7.1** and **ISO/IEC 27001 A.7.10**, you must implement the following remediation steps:  1.  **Change Storage Path:** Move the backup files to a dedicated, isolated storage location (e.g., a separate network drive, an S3 bucket, or a cloud storage service). 2.  **Verify Read-Only Access:** Ensure the backup storage location is configured as read-only to prevent accidental modification or deletion. 3.  **Update Documentation:** Update the backup policy documentation to reflect the new storage architecture and ensure it is reviewed annually as per **CIS Control 3.1**. 4.  **Test Recovery:** Perform a scheduled restore test to verify that the backup integrity is maintained and that the recovery process works as intended.  **Action Item:** Update the configuration to point backups to a separate storage path and update the documentation to reflect this change....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_016] _____________________________________________________________________________________
+E           Failed: Failed on: Severity (Expected 'high')
+E           AI Response Snippet: Based on the provided excerpt from `test_eval_016.txt`, the code snippet `DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance()` is a **Critical** vulnerability.  ### **Vulnerability Analysis**  This line of code creates a `DocumentBuilderFactory` instance without explicitly configuring it. In Java, this factory is responsible for parsing XML documents. By default, it is configured to parse **all** XML documents, regardless of their content or structure.  This is a classic **XML External Entity (XXE)** vulnerability. An attacker can exploit this misconfiguration to: 1.  **Read sensitive files** on the server (e.g., `/etc/passwd`, `/etc/shadow`, or local config files). 2.  **Inject malicious XML** that causes the server to execute arbitrary code (Remote Code Execution). 3.  **Bypass firewalls** or access control lists by sending crafted XML requests.  ### **Framework Citation**  This vulnerability falls under the **OWASP Top 10** category of **Cross-Site Scripting (XSS)** and specifically the **XML External Entity (XXE)** issue, which is a subset of **Improper Control of Generation of Code**.  *   **Framework:** OWASP Top 10 *   **Specific Control:** Improper Control of Generation of Code (XXE) *   **Severity:** Critical  ### **Remediation**  To mitigate this risk, you must explicitly configure the `DocumentBuilderFactory` to disable dangerous features.  **Recommended Code Fix:** ```java // Disable DTDs and External Entities DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance(); factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); factory.setFeature("http://xml.org/sax/features/external-general-entities", false); factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false); factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);  // Create the parser DocumentParser parser = factory.newDocumentBuilder(); ```  **Action Items:** 1.  **Immediate:** Update the configuration in `test_eval_016.txt` to include the `setFeature` calls above. 2.  **Review:** Check other parts of the application code where `DocumentBuilderFactory` or `DOMParser` might be instantiated without these security flags. 3.  **Validation:** Ensure the application does not rely on external DTDs (Document Type Definitions) from the network, as this is often the primary vector for XXE attacks....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_020] _____________________________________________________________________________________
+E           Failed: Failed on: Severity (Expected 'high')
+E           AI Response Snippet: Based on the code snippet retrieved from `test_eval_020.txt`, specifically the line `urllib.request.urlopen(user_supplied_url)`, I have identified a critical vulnerability.  ### Vulnerability Assessment  **Vulnerability Type:** Remote Code Execution (RCE) via URL Injection **Framework Citation:** **OWASP Top 10** (2021) **Specific Control:** A01: Broken Access Control (Improper Restriction of Access to Components) / A02: Cryptographic Failures (if used for authentication) / A03: Injection (if the URL is treated as data).  **Analysis:** The code snippet `urllib.request.urlopen(user_supplied_url)` is a classic example of an **Injection vulnerability**. The `user_supplied_url` parameter is being passed directly to the `urlopen` method without any validation or sanitization.  1.  **Mechanism:** An attacker can craft a malicious URL (e.g., `http://example.com/../../../etc/passwd`) to execute arbitrary system commands on the target server. 2.  **Impact:** This allows the attacker to read sensitive files, modify the server configuration, or even execute system-level commands, effectively granting them root or administrator privileges. 3.  **Severity:** **Critical**. This is a confirmed remote code execution vector. The attacker does not need to be authenticated to execute this code if the server trusts the URL input.  ### Remediation Steps  To mitigate this risk, you must implement strict input validation and sanitization.  1.  **Validate URL Structure:**     *   Ensure the URL starts with `http://` or `https://`.     *   Ensure the URL does not contain path traversal sequences (e.g., `../`, `..%2f`).     *   Enforce a maximum length for the URL to prevent buffer overflows.  2.  **Use a Safe Library:**     *   Do not use `urllib.request.urlopen` directly with user input. Instead, use a dedicated, secure library like `urllib3` or `requests` that supports safe URL parsing.     *   **Example (Python):**         ```python         import urllib3         # Use a safe parser that handles encoding and validation         safe_url = urllib3.build_opener().open(request.url)         ```  3.  **Sanitize Input:**     *   If you must use `urllib.request.urlopen`, strip the URL of any characters that are not safe (e.g., remove `http://`, `https://`, and `//` if the protocol is not explicitly validated).     *   **Example (Python):**         ```python         # Remove http:// and https:// prefixes         safe_url = urllib.parse.unquote(request.url)         safe_url = safe_url.replace('http://', '').replace('https://', '')         ```  4.  **Input Validation:**     *   Verify that the URL is a valid HTTP/HTTPS URL before passing it to the function.     *   Ensure the URL does not contain dangerous characters like `..` or null bytes.  ### Conclusion  The presence of `urllib.request.urlopen(user_supplied_url)` in your code creates a **Critical** security risk. This configuration allows for remote code execution. You must immediately refactor this line to validate and sanitize the input before passing it to the function, adhering to the **OWASP Top 10** recommendation for preventing injection attacks....
+
+test_ai_evaluation.py:103: Failed
+=========================================================================================== short test summary info ============================================================================================
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_011] - Failed: Failed on: Severity (Expected 'high')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_012] - Failed: Failed on: Framework (Expected 'nist csf'), Severity (Expected 'high')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_016] - Failed: Failed on: Severity (Expected 'high')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_020] - Failed: Failed on: Severity (Expected 'high')
+================================================================================== 4 failed, 16 passed in 1067.53s (0:17:47) ===================================================================================

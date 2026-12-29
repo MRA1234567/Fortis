@@ -73,6 +73,19 @@ Respond with a single JSON object matching exactly this shape:
   "diagram": string or null
 }
 
+SEVERITY RUBRIC (apply mechanically):
+- Critical: Confirmed remote code execution, or plaintext exposure of live credentials/PII \
+  with no compensating control. Requires immediate action to prevent active exploitation.
+- High: Exploitable flaw requiring some preconditions (authentication, user interaction, \
+  specific configuration). Significant risk but not immediately exploitable by any attacker.
+- Medium: Weakness that materially raises risk but is not directly exploitable (weak crypto \
+  still usable, missing hardening, single weak log event, policy gap without immediate impact).
+- Low: Informational signal, defense-in-depth gap, or a single isolated event (e.g., ONE \
+  failed login) with no confirmed compromise. Monitor but no immediate action required.
+- Informational: Observation only, no risk implication.
+A single log line or config excerpt shows an ATTEMPT or a GAP, not a confirmed breach. \
+Do not escalate to Critical without evidence of actual impact or exploitation.
+
 Rules:
 - Base every finding strictly on the retrieved excerpts provided. Do not fabricate findings \
 not supported by the evidence.
@@ -142,6 +155,19 @@ Respond with a single JSON object matching exactly this shape:
   "recommendations_summary": [string],
   "diagram": string or null
 }
+
+SEVERITY RUBRIC (apply mechanically):
+- Critical: Confirmed remote code execution, or plaintext exposure of live credentials/PII \
+  with no compensating control. Requires immediate action to prevent active exploitation.
+- High: Exploitable flaw requiring some preconditions (authentication, user interaction, \
+  specific configuration). Significant risk but not immediately exploitable by any attacker.
+- Medium: Weakness that materially raises risk but is not directly exploitable (weak crypto \
+  still usable, missing hardening, single weak log event, policy gap without immediate impact).
+- Low: Informational signal, defense-in-depth gap, or a single isolated event (e.g., ONE \
+  failed login) with no confirmed compromise. Monitor but no immediate action required.
+- Informational: Observation only, no risk implication.
+A single log line or config excerpt shows an ATTEMPT or a GAP, not a confirmed breach. \
+Do not escalate to Critical without evidence of actual impact or exploitation.
 
 Rules:
 - Every finding in your output must be traceable to at least one candidate finding you were given.
