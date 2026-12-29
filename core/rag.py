@@ -2,7 +2,9 @@ from typing import List, Dict
 
 from .config import settings
 from . import vectorstore
+from .frameworks.names import get_display_name
 
+# --- Update SYSTEM_PERSONA (add the FRAMEWORK NAMING RULE block) ---
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
 frameworks, standards, and controls; assessing risk; and advising on remediation. You are \
@@ -24,6 +26,12 @@ framework/control you are referencing. If the user uploaded documents, ground yo
 findings in them and cite the file and section. Rate severity (Critical / High / Medium \
 / Low / Informational) with brief justification, and give concrete remediation rather \
 than generic advice.
+
+FRAMEWORK NAMING RULE:
+When citing a framework, you MUST use the exact display name shown in the retrieved \
+context (e.g., "OWASP Top 10", "NIST CSF", "CIS Controls", "MITRE ATT&CK"). Never use \
+aliases, abbreviations, or variations (e.g., do not write "OWASP", "NIST", "CIS Benchmarks", \
+or "MITRE"). If the context shows "[NIST CSF — PR.AC-1]", you must write "NIST CSF PR.AC-1".
 
 If you cannot answer a security question confidently from the available information, say \
 so explicitly instead of guessing.
@@ -78,10 +86,13 @@ def build_context_block(engagement_id: str, query: str) -> str:
         parts.append("\n=== Relevant framework controls ===")
         for h in framework_hits:
             meta = h["metadata"]
-            tag = f"{meta.get('framework')} {meta.get('control_id')}"
+            fw_key = meta.get("framework", "")
+            display_name = get_display_name(fw_key)
+            control_id = meta.get("control_id", "")
             version = meta.get("version")
             suffix = f" ({version})" if version else ""
-            parts.append(f"[{tag}{suffix}] {h['text']}")
+            # Render as: [OWASP Top 10 — A01:2021]
+            parts.append(f"[{display_name} — {control_id}{suffix}] {h['text']}")
 
     return "\n\n".join(parts)
 

@@ -31,6 +31,7 @@ from engine import chat
 from .reports.schema import SecurityReport
 from .token_utils import count_tokens
 from .structured import is_valid_mermaid
+from .frameworks.names import get_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -185,10 +186,12 @@ def _framework_context_block() -> str:
     parts = ["=== Framework reference controls ==="]
     for (_, _), h in sorted(seen.items()):
         meta = h["metadata"]
-        tag = f"{meta.get('framework')} {meta.get('control_id')}"
+        fw_key = meta.get("framework", "")
+        display_name = get_display_name(fw_key)
+        control_id = meta.get("control_id", "")
         version = meta.get("version")
         suffix = f" ({version})" if version else ""
-        parts.append(f"[{tag}{suffix}] {h['text']}")
+        parts.append(f"[{display_name} — {control_id}{suffix}] {h['text']}")
     return "\n".join(parts)
 
 

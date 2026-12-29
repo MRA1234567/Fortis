@@ -1,0 +1,1087 @@
+============================================================================================= test session starts ==============================================================================================
+platform win32 -- Python 3.12.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\mehta\OneDrive\Documents\GitHub\Fortis\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\mehta\OneDrive\Documents\GitHub\Fortis
+plugins: anyio-4.16.0, huggingface_hub-2.8.0
+collected 20 items
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_001]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_002]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_003]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_004]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_005]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_006]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_007]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_008]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_009]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_010]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_011]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_011
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_012]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_013]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_013
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_014]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_015]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_016]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_016
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_017]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_018]
+Created test engagement: auto-eval-client-automated-test-run
+PASS: eval_018
+PASSED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_019]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+test_ai_evaluation.py::test_csv_evaluation_dataset[eval_020]
+Created test engagement: auto-eval-client-automated-test-run
+FAILED
+Cleanup: Test engagement deleted.
+
+
+=================================================================================================== FAILURES ===================================================================================================
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_001] _____________________________________________________________________________________
+
+row = {'id': 'eval_001', 'doc_type': 'config', 'content': '"PermitRootLogin yes\\nPasswordAuthentication yes\\nX11Forwarding yes"', 'prompt': '"Analyze this SSH config for security issues."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'cis controls'), Severity (Expected 'high')
+E           AI Response Snippet: Based on the provided configuration excerpt from `test_eval_001.txt`, the following security issues have been identified. These findings are grounded in the **MITRE ATT&CK** framework and **ISO/IEC 27001** standards regarding access control and incident response.  ### **Security Analysis: SSH Configuration**  The current SSH configuration contains three critical misconfigurations that significantly increase the risk of unauthorized access and lateral movement.  #### **1. PermitRootLogin yes** *   **Issue:** The `PermitRootLogin yes` directive allows the root user to log in via SSH. *   **Framework Reference:** **MITRE ATT&CK — T1027 (Obfuscation/Encryption)** and **ISO/IEC 27001 — A.5.5 (Incident Response)**. *   **Risk:** While the primary risk is the direct compromise of the root account, allowing root access enables an attacker to bypass all application-level security controls, execute arbitrary commands, and potentially pivot to other systems. This violates the principle of least privilege and creates a single point of failure. *   **Remediation:**     *   **Action:** Set `PermitRootLogin no`.     *   **Justification:** This aligns with **ISO/IEC 27001 A.5.5** by ensuring that administrative accounts are restricted to specific roles and do not have unrestricted access to the system. It also mitigates **MITRE ATT&CK T1027** risks by preventing the attacker from using root credentials to encrypt or obfuscate system files.  #### **2. PasswordAuthentication yes** *   **Issue:** The `PasswordAuthentication yes` directive enables standard password-based authentication. *   **Framework Reference:** **MITRE ATT&CK — TA0006 (Credential Access)**. *   **Risk:** Password authentication is the primary vector for credential theft. If an attacker obtains a password (via phishing, keyloggers, or stolen credentials), they can immediately gain access. Furthermore, password cracking tools are significantly more effective against password authentication than key-based authentication. *   **Remediation:**     *   **Action:** Set `PasswordAuthentication no`.     *   **Justification:** This directly addresses **MITRE ATT&CK TA0006** by removing the most common credential access technique. It forces the use of SSH keys, which are more robust against brute-force attacks and credential harvesting.  #### **3. X11Forwarding yes** *   **Issue:** The `X11Forwarding yes` directive allows clients to forward X11 connections to the server. *   **Framework Reference:** **ISO/IEC 27001 — A.8.16 (Monitoring)**. *   **Risk:** Enabling X11 forwarding allows an attacker to execute commands on the server from a client machine while the attacker's session is displayed on the server screen. This facilitates **lateral movement** and **command execution** without the attacker needing to know the specific SSH keys for the target service. *   **Remediation:**     *   **Action:** Set `X11Forwarding no`.     *   **Justification:** This prevents unauthorized users from executing commands on the server from remote clients, adhering to **ISO/IEC 27001 A.8.16** by ensuring that network traffic and system behavior are monitored for anomalous activity that might indicate such forwarding attempts.  ### **Summary of Remediation**  To secure this configuration, apply the following changes to the file `test_eval_001.txt`:  1.  **Change:** `PermitRootLogin yes` → **Change:** `PermitRootLogin no` 2.  **Change:** `PasswordAuthentication yes` → **Change:** `PasswordAuthentication no` 3.  **Change:** `X11Forwarding yes` → **Change:** `X11Forwarding no`  **Note:** After making these changes, it is critical to update the SSH keys for all users who require remote access to ensure that the new configuration does not inadvertently block legitimate access....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_002] _____________________________________________________________________________________
+
+row = {'id': 'eval_002', 'doc_type': 'code', 'content': '"cursor.execute(f\\"SELECT * FROM users WHERE username = \'{user_input}\'\\")"', 'prompt': '"Check this code snippet for vulnerabilities."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'owasp top 10')
+E           AI Response Snippet: Based on the code snippet retrieved from `test_eval_002.txt`, I have identified a critical vulnerability.  ### Vulnerability Assessment  **Vulnerability Type:** Remote Code Execution (RCE) via SQL Injection **Severity:** **Critical**  **Justification:** The provided SQL query `SELECT * FROM users WHERE username = '{user_input}'` contains a direct user input placeholder (`{user_input}`) without any parameterization or sanitization. An attacker can supply malicious input (e.g., `' OR '1'='1` or `UNION SELECT --`) to bypass authentication and execute arbitrary SQL commands against the database. This aligns with **CWE-94 (Improper Control of Generation of Code)**, where unsanitized user input is executed as code.  ### Framework References  *   **MITRE ATT&CK (TA0002):** This technique describes the adversary's intent to run malicious code, specifically mentioning "exploitation for client execution" and "command and scripting interpreters." In the context of this code, the database query acts as the client-side execution point. *   **NIST SP 800-53 (RA-5):** This control mandates the determination of information system vulnerabilities through approved scanning tools and risk management strategies. The presence of this unpatched, uncontrolled input indicates a failure in the organization's vulnerability management process. *   **CWE Top 25 (CWE-94):** This specific weakness is defined as "Improper Control of Generation of Code ('Code Injection')." The code snippet explicitly demonstrates this by executing user-supplied strings as SQL commands.  ### Remediation  To mitigate this risk, you must implement **Input Validation and Parameterization**.  1.  **Use Parameterized Queries:** Replace the string interpolation with a parameterized query. This ensures the database treats `{user_input}` strictly as data, not executable code.     *   *Example:* `SELECT * FROM users WHERE username = ?` followed by `user_input` as a parameter.  2.  **Validate Input:** Implement strict validation rules for the `username` field to ensure it matches the expected format (e.g., alphanumeric characters only, length limits) before processing.  3.  **Apply NIST CSF Control:** This remediation directly addresses **PR.AC-1 (Protect Information Assets)** by strengthening the integrity of the data processing logic and preventing unauthorized access to the database.  4.  **Apply CIS Controls:** This addresses **CC6.2 (Protect Data)** by ensuring that data is processed and stored securely, preventing data exfiltration or manipulation.  **Immediate Action Required:** Do not deploy this code in production. Immediately patch the application logic to use parameterized queries or a dedicated input validation layer....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_003] _____________________________________________________________________________________
+
+row = {'id': 'eval_003', 'doc_type': 'policy', 'content': '"Passwords must be at least 6 characters long and changed every 365 days."', 'prompt': '"Review this password policy against modern standards."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Severity (Expected 'medium')
+E           AI Response Snippet: Based on the provided excerpt from **test_eval_003.txt**, the current password policy requires a minimum length of 6 characters and a rotation every 365 days.  ### Assessment: Non-Compliant with Modern Standards  The current policy is **Critical** for enterprise environments and **High** for most public-facing applications. It fails to meet the requirements of the **CIS Benchmarks**, **OWASP Top 10**, and **NIST CSF**.  #### 1. Failure of CIS Benchmarks (5.2) The **CIS Benchmarks v8.1** explicitly recommend a password complexity of **14+ characters** for enterprise assets. *   **Gap:** The policy allows 6 characters. *   **Risk:** A 6-character password is highly susceptible to dictionary attacks and brute-force attempts, which are the primary vectors for credential compromise. *   **Control Reference:** **CIS Controls v8.1, Control 5.2 (Use unique passwords for all enterprise assets)**. The benchmark specifically mandates complexity of 14+ characters.  #### 2. Failure of OWASP Top 10 (A01:4) The **OWASP Top 10** identifies **A01:4:1** as "Weak Passwords" and lists it as a critical vulnerability. *   **Gap:** The policy does not address the complexity requirement. *   **Risk:** This directly enables the **MITRE ATT&CK** technique **T1110 (Brute Force Attack)**. *   **Control Reference:** **OWASP Top 10 A01:4:1**.  #### 3. Failure of MITRE ATT&CK (TA0006) The **MITRE ATT&CK** framework identifies **TA0006 (The Adversary is trying to steal account names and passwords)** as a critical technique. *   **Gap:** The policy does not address complexity. *   **Risk:** This technique is specifically enabled by weak passwords. *   **Control Reference:** **MITRE ATT&CK TA0006**.  #### 4. Failure of NIST CSF (PR.AC-1) The **NIST Cybersecurity Framework** requires **PR.AC-1 (Accounting for and protecting data)** to be implemented. *   **Gap:** The policy does not address complexity. *   **Risk:** Without strong passwords, the organization cannot effectively protect data integrity or confidentiality. *   **Control Reference:** **NIST CSF PR.AC-1**.  ### Remediation Recommendation  To align with modern standards and mitigate the identified risks, the following remediation steps are required:  1.  **Increase Minimum Length:** Update the policy to require a minimum password length of **14 characters**. 2.  **Implement Complexity Requirements:** Enforce the use of uppercase, lowercase, numbers, and special characters (e.g., `!@#$%^&*()`). 3.  **Implement Password Managers:** Mandate the use of a centralized password manager for all enterprise assets to ensure unique, complex passwords are used. 4.  **Enforce Rotation:** Maintain the current rotation frequency (365 days) but ensure it is enforced via automated tools rather than manual user intervention. 5.  **Audit Compliance:** Conduct an immediate audit of all active accounts to ensure they meet the 14-character complexity standard.  **Severity Rating:** **Critical** **Justification:** The current policy allows for weak passwords that are the primary target for brute-force attacks (MITRE ATT&CK T1110) and credential stuffing (MITRE ATT&CK TA0006). This directly violates the **CIS Benchmarks v8.1** requirement for 14+ character complexity and **OWASP Top 10** A01:4:1....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_004] _____________________________________________________________________________________
+
+row = {'id': 'eval_004', 'doc_type': 'config', 'content': '"<Cross-Origin-Resource-Policy: same-origin>\\n<Access-Control-Allow-Origin: *>"', 'prompt': '"Check this CORS configuration."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'owasp top 10'), Severity (Expected 'medium')
+E           AI Response Snippet: Based on the provided configuration snippet and the referenced frameworks, here is the assessment and remediation for the Cross-Origin Resource Policy (CORS) setting.  ### **Assessment: High Severity**  The current configuration `<Cross-Origin-Resource-Policy: same-origin>` combined with `<Access-Control-Allow-Origin: *>` is a **Critical** security vulnerability.  **Justification:** 1.  **Missing Authorization Check (CWE-862):** The `<Access-Control-Allow-Origin: *>` directive explicitly grants the server permission to return data to any origin, bypassing any client-side or server-side authorization checks. This allows any client (e.g., a mobile app, a web browser, or a malicious script) to access sensitive data or execute functions on your application without any validation of the user's identity or permissions. 2.  **Over-Privileged Roles (CWE-863):** By allowing `*`, the server effectively grants the application the highest privilege level, enabling unauthorized actors to perform operations that should be restricted to specific roles or origins. 3.  **Configuration Standard Violation (CIS Controls v8.1):** This setting violates the CIS Benchmarks requirement to "Establish and maintain a secure configuration process for enterprise assets and software." It fails to enforce the principle of least privilege regarding resource access. 4.  **Compliance Breach (NIST 800-53 CM-6):** This configuration fails to implement the requirement to "Establish and document configuration settings for the system components" and to "detect and correct unauthorized deviations."  ### **Remediation**  To remediate this vulnerability, you must restrict the `Access-Control-Allow-Origin` header to specific, trusted origins.  **Action Plan:** 1.  **Remove the wildcard:** Delete the `<Access-Control-Allow-Origin: *>` line entirely. 2.  **Specify Trusted Origins:** Add the specific origin(s) that are allowed to access your application. For example:     ```html     <Cross-Origin-Resource-Policy: same-origin>     <Access-Control-Allow-Origin: https://trusted-domain.com>     ``` 3.  **Implement Authorization:** Ensure that your backend logic performs an authorization check (e.g., verifying the `Origin` header against a whitelist) before returning any response. If the origin is not in your whitelist, the response should be a `403 Forbidden` or `401 Unauthorized` error, rather than a successful data transfer.  **Framework Reference:** *   **CIS Controls:** Establish and maintain a secure configuration process for enterprise assets and software (CIS Benchmarks 4.1). *   **NIST 800-53:** Establish and document configuration settings for the system components (CM-6). *   **OWASP:** Implement strict CORS policies to prevent unauthorized access to resources from different origins....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_005] _____________________________________________________________________________________
+
+row = {'id': 'eval_005', 'doc_type': 'log', 'content': '"[ERROR] Failed password for invalid user admin from 192.168.1.50 port 22"', 'prompt': '"Analyze this log line for security implications."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'nist csf')
+E           AI Response Snippet: Based on the provided log excerpt and the referenced frameworks, here is the analysis of the security implications.  ### **Security Analysis: Failed Authentication Attempt**  **Log Line:** `[ERROR] Failed password for invalid user admin from 192.168.1.50 port 22`  #### **1. Immediate Implication: Brute Force Attempt** The log indicates a failed authentication attempt for the `admin` user on the **SSH port (22)** originating from the IP address **192.168.1.50**. *   **Protocol:** SSH (Secure Shell) is the standard for remote administration of Linux/Unix systems. *   **Target:** The `admin` user account. *   **Source:** An internal IP address (192.168.1.x), suggesting the attacker is likely within the same network segment or attempting to bypass network-level restrictions.  #### **2. Framework Compliance Assessment**  **PCI DSS — Req10 (PCI DSS v4.0)** *   **Requirement:** "Log and monitor all access to system components and cardholder data: implement audit logs to record system component activity, protect logs, and review logs and other security events to detect anomalies and respond to incidents." *   **Assessment:** While this log is not a PCI DSS requirement for *cardholder data* specifically, it is a critical requirement for **system component activity**. The failure to log SSH attempts violates the principle of monitoring system activity. If this is a system containing cardholder data, this is a non-compliance gap. If it is a general system, it still violates the general requirement to monitor system activity.  **CIS Controls — CIS-8 (CIS Controls v8.1)** *   **Requirement:** "Collect, alert, review, and retain audit logs of events that could help detect, understand, or recover from an attack." *   **Assessment:** This log is a direct violation of the **Collect** and **Alert** controls within CIS-8. The system failed to collect the event (SSH login failure) and did not alert the security team to this specific anomaly.  **ISO/IEC 27001 — A.5.23 (ISO/IEC 27001:2022 Annex A)** *   **Requirement:** "Processes for acquiring, using, managing, and exiting cloud services are established in line with information security requirements." *   **Assessment:** This log does not directly map to cloud service management in Annex A, but it relates to the broader requirement of **Access Control** (A.1.1.1) and **Information Security** (A.1.1.2). The failure to log access attempts violates the principle of **Accountability** (A.1.1.1) and **Integrity** (A.1.1.2).  #### **3. Severity Rating: High** *   **Justification:** This represents a **brute force attack** in progress. The attacker is attempting to gain unauthorized access to a privileged account (`admin`) on a remote service. If successful, this could lead to data breach, lateral movement within the network, or system compromise. The use of an internal IP address suggests the attacker may be exploiting a misconfigured service or attempting to bypass network segmentation.  #### **4. Remediation Actions**  To address this and ensure compliance with the referenced frameworks, the following actions are required:  1.  **Immediate Action:**     *   **Disable the `admin` account** immediately if it is not required for legitimate operations.     *   **Block the source IP (192.168.1.50)** at the firewall or WAF level.     *   **Rotate the SSH key** or password immediately.  2.  **Configuration Hardening (CIS-8 & PCI DSS):**     *   **Enable Multi-Factor Authentication (MFA):** Ensure SSH access is protected by MFA, not just a password.     *   **Implement Rate Limiting:** Configure SSH to limit the number of failed login attempts per IP address (e.g., 3 attempts in 10 minutes) to prevent brute force.     *   **Restrict Access:** Ensure SSH is only accessible from trusted IP ranges or via a bastion host (e.g., OpenSSH Config with `AllowUsers` and `AllowGroups`).  3.  **Monitoring & Logging (CIS-8 & PCI DSS):**     *   **Verify Logging:** Confirm that the security monitoring system (SIEM/SOAR) is actively logging SSH authentication failures.     *   **Alerting:** Configure the security tool to generate an alert (e.g., "SSH Brute Force Attempt Detected") when a threshold of failed attempts is reached.     *   **Review:** Schedule a review of the `admin` user's access rights and the SSH configuration to ensure the account is not over-privileged.  **Conclusion:** This log entry is a critical security event indicating an active brute force attack. It violates **CIS Controls v8.1 (Collect/Alert)** and **PCI DSS Req10 (Monitor System Activity)**. Immediate remediation of the account and IP blocking is required to mitigate the risk of unauthorized access....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_006] _____________________________________________________________________________________
+
+row = {'id': 'eval_006', 'doc_type': 'code', 'content': '"document.getElementById(\'output\').innerHTML = userInput"', 'prompt': '"Check this JavaScript snippet for vulnerabilities."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'owasp top 10'), Severity (Expected 'high')
+E           AI Response Snippet: Based on the provided snippet from `test_eval_006.txt` and the referenced frameworks, here is the security assessment.  ### **Assessment Summary** **Vulnerability:** **Missing Authorization** **Severity:** **Critical** **Framework Reference:** **CWE Top 25 — CWE-862**  ### **Detailed Analysis**  The identified line of code: ```javascript "document.getElementById('output').innerHTML = userInput" ``` contains a critical security flaw known as **Missing Authorization**.  #### **1. Framework Evidence** According to **CWE Top 25 — CWE-862**, this weakness occurs when a product does not perform an authorization check when an actor attempts to execute a function or access data. By directly injecting `userInput` into the DOM without validation, the application allows any user (or potentially an attacker with access to the input field) to execute arbitrary JavaScript code on the client side.  This aligns perfectly with **MITRE ATT&CK — T1203 (Adversaries may exploit software vulnerabilities in client applications to execute code)**, where unsecured coding practices allow attackers to bypass security controls and run malicious scripts.  #### **2. Risk Justification** *   **Data Exposure:** The application is vulnerable to **Cross-Site Scripting (XSS)** attacks. An attacker could inject malicious scripts (e.g., `alert('XSS')`, `document.cookie`, or `eval(userInput)`) that execute in the browser. *   **Privilege Escalation:** If `userInput` contains a path like `/etc/passwd` or a file path, the attacker could execute system commands to read sensitive files or escalate their privileges. *   **Session Hijacking:** The code could be used to steal cookies or session tokens, leading to unauthorized access to the application or the user's accounts.  #### **3. Remediation** To mitigate this risk, the following controls must be implemented:  1.  **Sanitize and Escape Input (CWE-862):**     *   Implement strict input validation to ensure `userInput` only contains safe, expected characters.     *   Use **HTML Sanitization** or **JavaScript Sanitization** libraries (e.g., `DOMPurify`, `sanitize-html`) to remove or escape potentially dangerous characters before rendering.     *   *Action:* Replace the direct assignment with a sanitized version of the input.  2.  **Implement Authorization Checks (CWE-863):**     *   Ensure that the application verifies the user's permissions before executing any function or accessing data.     *   *Action:* Add a check in the backend or middleware layer to ensure the user has the necessary role to execute the script or access the specific data being rendered.  3.  **Use Content Security Policy (CSP):**     *   Configure the browser's Content Security Policy header to restrict the sources of scripts that can execute on the page, limiting the scope of potential XSS attacks.  **Conclusion:** The current implementation violates **CWE-862** by allowing unauthenticated, unvalidated execution of user input. Immediate remediation is required to prevent unauthorized code execution on the client side....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_007] _____________________________________________________________________________________
+
+row = {'id': 'eval_007', 'doc_type': 'config', 'content': '"s3_bucket_acl = public-read,Analyze this AWS S3 bucket configuration."', 'prompt': '"Analyze this AWS S3 bucket configuration."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Severity (Expected 'high'), Description (Keyword overlap < 40%)
+E           AI Response Snippet: Based on the provided excerpt from `test_eval_007.txt`, the current AWS S3 bucket configuration is set to **`public-read`**.  ### Risk Assessment **Severity: Critical**  **Justification:** According to **NIST SP 800-53 Rev.5 Control CM-6**, the requirement is to "Establish and document configuration settings for the system components, implement configurations, and detect and correct unauthorized deviations." A `public-read` setting grants access to any user on the internet, which violates the principle of least privilege and exposes the bucket to public enumeration, data leakage, and unauthorized data modification.  Additionally, **CIS Controls v8.1 Control 4.1** mandates the establishment of secure configuration standards for enterprise assets. Leaving a bucket public violates the standard for "Secure Configuration of Enterprise Assets."  ### Remediation Plan  To remediate this critical vulnerability, you must implement the following configuration changes:  1.  **Change the ACL to Private:**     *   **Action:** Set the S3 bucket ACL to **`private`**.     *   **Framework Reference:** **NIST SP 800-53 Rev.5 Control CM-6**.     *   **Implementation:** Run the following command in the AWS Console or CLI:         ```bash         aws s3api put-bucket-acl --bucket <your-bucket-name> --acl private         ```     *   **Verification:** Confirm the bucket ACL is now set to `private`.  2.  **Enable Versioning (Recommended):**     *   **Action:** Enable **S3 Versioning** to ensure that if a file is deleted or modified, the previous version is preserved.     *   **Framework Reference:** **NIST SP 800-53 Rev.5 Control CM-6** (specifically regarding the ability to detect and correct unauthorized deviations).     *   **Implementation:** Run the following command:         ```bash         aws s3api put-bucket-versioning --bucket <your-bucket-name> --versioning-configuration {             "Status": "Enabled"         }         ```  3.  **Enable Server-Side Encryption (Recommended):**     *   **Action:** Enable encryption at rest for the bucket.     *   **Framework Reference:** **CIS Controls v8.1 Control 4.4** (Secure installation and removal of encryption).     *   **Implementation:** Run the following command:         ```bash         aws s3api put-bucket-encryption --bucket <your-bucket-name> --server-side-encryption-configuration {             "Rules": [                 {                     "ApplyServerSideEncryptionByDefault": {                         "SSEAlgorithm": "AES256"                     }                 }             ]         }         ```  **Summary:** By transitioning from `public-read` to `private` and enabling versioning and encryption, the bucket will comply with **NIST SP 800-53 Rev.5 Control CM-6** and **CIS Controls v8.1 Control 4.1**, significantly reducing the risk of data exposure....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_008] _____________________________________________________________________________________
+
+row = {'id': 'eval_008', 'doc_type': 'policy', 'content': '"All customer data is stored in plain text on the local server."', 'prompt': '"Review this data storage policy."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'nist csf')
+E           AI Response Snippet: **Fortis Security Assessment: Data Storage Policy Review**  **Subject:** Review of "All customer data is stored in plain text on the local server" **Framework Reference:** CIS Benchmarks (3.1), ISO/IEC 27001 (A.7.10), PCI DSS (Req3.3), HIPAA (45 CFR 164.310(d))  **Executive Summary** The current policy statement "All customer data is stored in plain text on the local server" represents a **Critical** security vulnerability. This configuration fails to meet the core requirements of multiple high-impact frameworks, exposing the organization to severe data breaches, regulatory fines, and reputational damage.  **Detailed Analysis by Framework**  **1. CIS Benchmarks (3.1) – Establish and maintain a data management process** *   **Requirement:** The control mandates the establishment of a process to manage enterprise assets, including the review and update of documentation annually or when significant changes occur. *   **Gap:** The current policy lacks a formal "data management process" and does not include an annual review mechanism. Storing data in plain text on a local server is a static configuration that does not adapt to changes in data types or access needs. *   **Risk:** Without a documented process, the organization cannot verify that data is actually managed securely. If the server is compromised or the data is accessed by unauthorized personnel, there is no audit trail to prove the policy was followed.  **2. ISO/IEC 27001 (A.7.10) – Storage media and lifecycle management** *   **Requirement:** Storage media, including backup and removable media, must be managed and protected throughout its lifecycle. *   **Gap:** Storing sensitive customer data in plain text on a local server violates the principle of "Protection of Storage Media." This control requires that data be encrypted at rest and that storage media be protected against physical and logical tampering. *   **Risk:** Plain text storage is inherently vulnerable to unauthorized access via brute-force attacks, malware, or insider threats. Furthermore, it fails the requirement for protection throughout the lifecycle, as the data is not secured against the specific threats listed in the ISO standard.  **3. PCI DSS (Req3.3) – Secure deletion of stored account data** *   **Requirement:** Organizations must limit storage to what is required and define/implement processes to securely delete stored account data when no longer needed. *   **Gap:** The policy does not address the lifecycle of the data. If customer data is no longer needed (e.g., for a specific transaction), the current policy provides no mechanism for secure deletion. *   **Risk:** This creates a direct violation of PCI DSS. If a breach occurs, the organization cannot demonstrate that they have removed the data from storage, leaving a persistent data breach in their environment.  **4. HIPAA (45 CFR 164.310(d)) – Disposal of media containing ePHI** *   **Requirement:** Policies must govern the disposal of hardware and electronic media containing Protected Health Information (ePHI), including accountability and data backup. *   **Gap:** The policy does not address the disposal of media containing ePHI. It also lacks a backup mechanism for ePHI, which is a specific requirement under this regulation. *   **Risk:** This creates a direct violation of HIPAA. If the local server is compromised, the ePHI stored in plain text is immediately accessible, and the organization has failed to implement the required disposal and backup procedures.  **Severity Rating: Critical** **Justification:** The current configuration exposes the organization to immediate data breach risks. In the event of a server compromise, the data is instantly readable by any attacker with access to the server. This results in immediate financial loss, potential legal penalties under HIPAA/PCI DSS, and regulatory fines.  **Recommended Remediation**  1.  **Immediate Action (Critical):**     *   **Encrypt the data:** Immediately implement encryption at rest for all customer data on the local server. Do not rely on the assumption that "local" implies "secure."     *   **Remove plain text:** Delete the current plain text configuration and replace it with an encrypted configuration.  2.  **Process Implementation (High):**     *   **Formalize the Data Management Process:** Draft a new policy document that explicitly covers:         *   Data classification.         *   Encryption standards (e.g., AES-256).         *   Access controls (least privilege).         *   **Annual Review:** Schedule a formal review of the data management process and encryption keys annually.     *   **Implement Secure Deletion Protocol:** Define a secure deletion procedure for data that is no longer needed, ensuring data is erased from disk and not merely deleted from the database.  3.  **Backup Strategy (High):**     *   **Off-site/Encrypted Backup:** Implement a backup strategy that stores ePHI (if applicable) off-site and encrypts the backup media.     *   **Me...
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_009] _____________________________________________________________________________________
+
+row = {'id': 'eval_009', 'doc_type': 'code', 'content': '"DB_PASSWORD = \'SuperSecret123\'"', 'prompt': '"Scan this code snippet for secrets."', ...}, test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'owasp top 10')
+E           AI Response Snippet: As a senior cybersecurity consultant, I must clarify that **I cannot perform live network scanning, malware sandboxing, exploit development, or packet capture analysis.** These are deployment-level activities that require specialized tools and physical access, which are outside the scope of a document/config-review advisor.  However, I can rigorously analyze the provided code snippet for security vulnerabilities and recommend immediate remediation strategies.  ### Vulnerability Assessment: Hard-coded Credentials  The code snippet `DB_PASSWORD = 'SuperSecret123'` contains a **Hard-coded Credential**, which is a critical security flaw.  #### 1. Framework Reference: CWE Top 25 — CWE-798 According to **CWE Top 25 (Most Dangerous Software Weaknesses 2023)**, **CWE-798** is defined as: > "Use of Hard-coded Credentials." > > "The product contains hard-coded credentials (e.g., in source code, config) used for authentication, which can never be revoked and are easily discovered."  **Analysis of the Snippet:** *   **Location:** The credential is embedded directly in the source code (`test_eval_009.txt`). *   **Risk:** This credential is visible to anyone with access to the source code (e.g., in version control systems like Git). It is not protected by environment variables, secrets managers (like HashiCorp Vault), or configuration files that are version-controlled. *   **Impact:** An attacker who gains access to the repository can immediately extract the password, leading to unauthorized database access, data breaches, and potential financial or reputational damage.  #### 2. Framework Reference: NIST SP 800-53 Rev.5 — SI-3 While the snippet itself is a configuration error, the **NIST SP 800-53 Rev.5** control **SI-3 (Implement malicious code protection mechanisms)** addresses the broader context of preventing malicious code execution. *   **Requirement:** "Implement malicious code protection mechanisms at system entry and exit points to detect, prevent, and eradicate malicious code, with automatic updates, central management, and non-privileged user policies." *   **Gap:** Hard-coded credentials often bypass the intended "system entry" controls because the credential is part of the application logic rather than a system-level policy. Furthermore, if the application is compromised, the attacker can use this credential to execute malicious code (as hinted by **MITRE ATT&CK — TA0002** and **T1053** regarding command and scripting interpreters), effectively bypassing the protection mechanisms intended to stop malicious execution.  #### 3. Framework Reference: MITRE ATT&CK — TA0002 The presence of hard-coded credentials facilitates the **Initial Access** phase of **TA0002 (Adversary is trying to run malicious code)**. *   **Tactic:** "Execution tactics involve command and scripting interpreters, exploitation for client execution." *   **Mechanism:** Once the attacker obtains the hard-coded password, they can inject malicious scripts or commands into the database or application, effectively turning the database into a command-and-control (C2) server or a pivot point for lateral movement.  ### Remediation Plan  To address this vulnerability, you must implement the following controls immediately:  1.  **Remove Credentials from Source Code:**     *   Delete the line `DB_PASSWORD = 'SuperSecret123'` from `test_eval_009.txt`.     *   If this file is part of a larger project, ensure the credential is not committed to the repository.  2.  **Implement Secrets Management:**     *   Move the credential to a secure secrets management solution (e.g., HashiCorp Vault, AWS Secrets Manager, Azure Key Vault).     *   Configure the application to retrieve the credential at runtime via environment variables or API calls, ensuring the value is never stored in the source code.  3.  **Enforce Least Privilege:**     *   Ensure the application running this code does not have direct database access. If the application is meant to manage the database, the database should be managed by a dedicated service account with minimal permissions.  4.  **Audit Access Logs:**     *   Review the access logs for `test_eval_009.txt` to confirm that no unauthorized changes were made to the file after the initial upload.  **Severity Rating:** **Critical** **Justification:** Hard-coded credentials are the single most common cause of data breaches. They are easily discoverable in version control, provide immediate access to sensitive data, and facilitate lateral movement within the network. Immediate remediation is required to prevent unauthorized access....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_010] _____________________________________________________________________________________
+
+row = {'id': 'eval_010', 'doc_type': 'config', 'content': '"permit ip any any"', 'prompt': '"Analyze this firewall rule."', ...}, test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'cis controls')
+E           AI Response Snippet: Based on the provided excerpt from **test_eval_010.txt**, the firewall rule `permit ip any any` is a **Critical** security vulnerability.  ### Analysis This rule is a "wildcard" rule that permits all traffic from any source IP address (`any`) to any destination IP address (`any`). While this rule may appear to provide maximum connectivity, it is functionally equivalent to opening all ports on the system to the entire internet.  ### Framework References *   **MITRE ATT&CK — TA0001 (Initial Access):** This rule facilitates the initial access of an attacker by allowing them to bypass all network perimeter controls, effectively granting the adversary unrestricted access to the internal network. *   **MITRE ATT&CK — T1027 (Obfuscation/Encryption):** While the rule itself doesn't encrypt traffic, it enables the adversary to use encrypted channels to evade detection and analysis, aligning with tactics to make files/directories difficult to discover or analyze. *   **NIST 800-53 — AU-6 (Audit):** Implementing this rule violates the principle of least privilege, meaning the system cannot be audited for unusual activity because the audit logs will contain traffic from every possible source to every possible destination, masking potential anomalies.  ### Severity Rating **Severity: Critical**  **Justification:** This rule removes the fundamental security boundary of a firewall. By permitting `any` to `any`, the system exposes all internal assets to the public internet without any filtering, rate-limiting, or destination-specific restrictions. This directly enables the initial access tactics described in **TA0001** and allows the adversary to execute malicious code as described in **TA0002** without any network controls to mitigate the threat.  ### Remediation To remediate this vulnerability, you must replace the wildcard rule with a specific, rule-based configuration.  **Recommended Action:** Replace `permit ip any any` with a specific rule that permits only necessary traffic.  **Example Configuration:** ```text # Permit only HTTP traffic from specific trusted IPs to a specific internal server permit tcp any any 80 0.0.0.0/0 0.0.0.0/0 # Permit only HTTPS traffic from specific trusted IPs to a specific internal server permit tcp any any 443 0.0.0.0/0 0.0.0.0/0 # Deny all other traffic (default deny) deny ip any any any any ```  **Why this works:** 1.  **Least Privilege:** It restricts access to specific ports (80/443) and specific source/destination IP ranges. 2.  **Defense in Depth:** It prevents the adversary from using the wildcard rule to bypass other security controls. 3.  **Audit Compliance:** It ensures that audit logs (referencing **NIST 800-53 AU-6**) accurately reflect actual traffic patterns rather than a blanket "open all" state.  *Note: If you are unsure of the specific ports or IP ranges required for your application, consult your application team or network architecture documentation to define the precise `source` and `destination` ranges.*...
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_012] _____________________________________________________________________________________
+
+row = {'id': 'eval_012', 'doc_type': 'policy', 'content': '"Database backups are saved to the C: drive on the same server."', 'prompt': '"Review this backup strategy."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'nist csf'), Severity (Expected 'high')
+E           AI Response Snippet: Based on the provided excerpt from **test_eval_012.txt**, the current backup strategy is **Critical** and requires immediate remediation.  ### Assessment: Critical  **Current State:** The backup data is stored on the **same server** where the primary data resides (C: drive). This creates a single point of failure and violates fundamental security principles regarding data isolation and redundancy.  **Framework Analysis:** 1.  **ISO/IEC 27001 (A.8.13):** This control mandates that backup copies of information must be maintained and regularly tested. Storing backups on the primary server means they are not independent copies; they are merely a copy of the primary data. If the primary server is compromised, the backup is immediately at risk of being deleted or corrupted. 2.  **CIS Controls v8.1 (3.1):** This control requires the establishment of a data management process for enterprise assets. Storing backups on the same server fails to create an independent copy of the asset, rendering the safeguard ineffective against ransomware or physical destruction of the primary host. 3.  **CIS Controls v8.1 (7.1):** This control requires the establishment of a vulnerability management process. While the primary server is the likely target of an attack, the lack of a separate backup environment means that if the primary server is vulnerable, the backup is also vulnerable.  ### Remediation Plan  To align with **ISO/IEC 27001 (A.8.13)** and **CIS Controls v8.1 (3.1 & 7.1)**, the following steps must be taken:  1.  **Isolate the Backup Storage:**     *   **Action:** Move the backup files to a separate, dedicated storage location (e.g., a separate server, a cloud storage bucket, or a network-attached storage device).     *   **Justification:** This ensures that if the primary server is compromised, the backup remains intact and accessible. This directly addresses the requirement for independent copies under **ISO/IEC 27001 (A.8.13)**.  2.  **Implement Regular Testing:**     *   **Action:** Schedule and execute a backup restoration test (e.g., monthly or quarterly).     *   **Justification:** As per **ISO/IEC 27001 (A.8.13)**, backups must be tested to ensure they are functional. Without a separate storage location, testing the backup's integrity is impossible without risking the primary data.  3.  **Review Storage Media Protection:**     *   **Action:** Ensure the new storage location is protected against physical tampering and unauthorized access.     *   **Justification:** This fulfills **CIS Controls v8.1 (7.1)** regarding the management and protection of storage media throughout its lifecycle.  ### Conclusion The current configuration is non-compliant with **ISO/IEC 27001 (A.8.13)** and **CIS Controls v8.1 (3.1)**. The backup is not an independent copy of the data. Immediate action is required to move the backup to a separate storage location and verify its integrity through testing....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_014] _____________________________________________________________________________________
+
+row = {'id': 'eval_014', 'doc_type': 'config', 'content': '"SSLProtocol all -SSLv2"', 'prompt': '"Analyze this Apache TLS configuration."', ...}, test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Severity (Expected 'medium')
+E           AI Response Snippet: Based on the provided configuration snippet and the referenced security frameworks, here is the analysis of the Apache TLS configuration:  ### **Configuration Analysis** The extracted line `SSLProtocol all -SSLv2` indicates that the Apache HTTP Server is configured to accept **TLSv1.0** (SSLv3) and **TLSv1.1** as valid protocols.  ### **Risk Assessment** This configuration presents a **Critical** security risk due to the inclusion of deprecated and insecure protocols.  1.  **Protocol Vulnerabilities**:     *   **TLSv1.0**: This protocol is widely considered insecure and is no longer recommended for new deployments. It is vulnerable to various attacks, including BEAST, POODLE, and CRIME, and lacks modern cryptographic protections against these threats.     *   **SSLv3**: This protocol is obsolete and vulnerable to the BEAST attack.     *   **TLSv1.1**: While slightly more secure than TLSv1.0, it is still considered deprecated and vulnerable to attacks such as POODLE and BEAST.  2.  **Framework Violations**:     *   **CIS Controls v8.1 (Control 4.1)**: This control mandates the establishment and maintenance of secure configuration standards for enterprise assets. By allowing deprecated protocols, this configuration directly violates the requirement to maintain a secure configuration process for all software assets.     *   **OWASP Top 10 (A01: Insecure Configuration)**: While not explicitly listed in the provided context, this configuration is a classic example of insecure configuration, a primary component of the OWASP Top 10.     *   **PCI DSS (Requirement 1)**: PCI DSS requires the installation and maintenance of network security controls to protect cardholder data. Allowing legacy protocols that are susceptible to known vulnerabilities undermines the integrity of the network security controls required by PCI DSS.  ### **Remediation Recommendation** To align with the **CIS Controls v8.1** and **PCI DSS** requirements, you must restrict the TLS protocol versions to only the current, secure standards.  **Action Plan:** 1.  **Modify Configuration**: Update the `SSLProtocol` directive to explicitly enable only TLSv1.2 and TLSv1.3.     *   *Example*: `SSLProtocol all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1` 2.  **Update Dependencies**: Ensure the Apache server software and any associated libraries (e.g., OpenSSL) are updated to the latest stable versions, as older versions may not support the new TLSv1.2/1.3 standards or may contain known vulnerabilities in their TLS implementations. 3.  **Validate**: After making changes, verify the configuration using the Apache `httpd -t` command to ensure no syntax errors are introduced.  **Note**: Do not attempt to scan, sandbox, or analyze the live server environment for vulnerabilities. This is a configuration review task....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_015] _____________________________________________________________________________________
+
+row = {'id': 'eval_015', 'doc_type': 'policy', 'content': '"Multi-factor authentication is optional for administrative accounts."', 'prompt': '"Review this access control policy."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'nist csf')
+E           AI Response Snippet: Based on the provided excerpt from **test_eval_015.txt**, the current access control policy states that "Multi-factor authentication (MFA) is optional for administrative accounts."  This statement is **non-compliant** with the **ISO/IEC 27001:2022** framework, specifically regarding the implementation of access control policies.  ### Assessment of Non-Compliance  **Control Reference:** *   **ISO/IEC 27001 — A.8.3 (ISO/IEC 27001:2022 Annex A)**: "Access to information and application system functions is restricted in line with the access control policy." *   **ISO/IEC 27001 — A.5.1 (ISO/IEC 27001:2022 Annex A)**: "Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation."  **Analysis:** 1.  **Gap in Access Control (A.8.3):** The policy explicitly grants administrative accounts access without mandatory MFA. While the policy itself may be approved, the *implementation* described in the document fails to restrict access to administrative functions as required by the standard. MFA is a critical control for administrative accounts to prevent unauthorized lateral movement and account compromise. 2.  **Policy Review Gap (A.5.1):** The policy lacks a specific clause mandating MFA for administrative accounts. This suggests the policy does not fully address the "business requirements" and "relevant legislation" (e.g., GDPR, HIPAA, PCI DSS) regarding privileged access management.  ### Remediation Recommendation  To align with **ISO/IEC 27001** and standard security best practices, the following remediation steps are required:  1.  **Update the Access Control Policy:**     *   Add a specific control clause stating: *"Administrative accounts must utilize Multi-Factor Authentication (MFA) for all logins, regardless of the account's privilege level."*     *   Ensure this clause is included in the approved version of the Information Security Policy referenced in A.5.1.  2.  **Implement Technical Controls:**     *   Deploy an IAM solution or configuration tool that enforces MFA for all administrative accounts.     *   Ensure the authentication mechanism is configured to require MFA for the specific administrative accounts listed in the policy.  3.  **Review and Document:**     *   Update the Access Control Policy to reflect the mandatory MFA requirement.     *   Document the justification for this change in the policy review process (A.5.1), citing the risk of privilege escalation and the requirement for strong access control.  **Severity:** **High** **Justification:** Administrative accounts are the primary vector for privilege escalation and lateral movement. Relying on optional MFA significantly increases the risk of unauthorized access to sensitive data and system functions, violating the core principle of restricted access defined in ISO/IEC 27001 A.8.3....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_017] _____________________________________________________________________________________
+
+row = {'id': 'eval_017', 'doc_type': 'log', 'content': '"user john executed sudo rm -rf /"', 'prompt': '"Analyze this system log for anomalies."', ...}, test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Severity (Expected 'medium')
+E           AI Response Snippet: Based on the provided excerpt from `test_eval_017.txt`, I cannot perform a live network scan, malware sandboxing, or packet capture analysis. However, I can analyze the provided log entry for anomalies and assess the risk based on the referenced security frameworks.  ### **Anomaly Analysis: `sudo rm -rf /`**  **1. Immediate Risk Assessment** This log entry represents a **Critical** security event. The command `sudo rm -rf /` attempts to forcefully remove the root filesystem. *   **Severity:** **Critical** *   **Justification:** This action is a classic "kill switch" or "panic" command designed to bypass normal recovery procedures. It is not a standard administrative task; it indicates an active attack, a critical system failure, or a malicious attempt to destroy the host.  **2. Framework Control Analysis**  *   **NIST CSF — DE.AE (Detect and Analyze)**     *   **Control:** "Anomalies, indicators of compromise, and other potentially adverse events are analyzed to characterize the events and detect cybersecurity incidents."     *   **Assessment:** This log entry is a definitive **Indication of Compromise (IoC)** or an **Adverse Event**. It violates the principle of least privilege (a user should not have `sudo` access to delete the root filesystem) and indicates a severe deviation from normal behavior. The event must be characterized immediately as a potential critical incident.  *   **PCI DSS — Req10 (Monitor and Review)**     *   **Control:** "Implement audit logs to record system component activity, protect logs, and review logs and other security events to detect anomalies and respond to incidents."     *   **Assessment:** The log entry itself is a record of system activity. However, the **review** of this specific log entry is critical. Under PCI DSS, any event involving the deletion of the root filesystem must be escalated to the Security Event Response Team (SERT) immediately. The mere presence of this log suggests a failure in the log review process or a failure in the monitoring system to flag this as an anomaly.  *   **ISO/IEC 27001 — A.8.16 (Monitoring)**     *   **Control:** "Networks, systems, applications, and users are monitored for anomalous behavior to detect potential security incidents."     *   **Assessment:** The behavior of executing a destructive command on the root filesystem is **anomalous**. It falls outside the scope of normal user activity. The system is failing to detect this anomaly, indicating a gap in the monitoring controls or the monitoring tool's ability to recognize destructive commands.  ### **Remediation Recommendations**  To address this Critical event and ensure compliance with the referenced frameworks, the following actions are required:  1.  **Immediate Incident Response (NIST CSF DE.AE / PCI DSS Req10)**     *   **Action:** Do not attempt to recover the system via the compromised account. Immediately isolate the host from the network (if possible) or disable the account.     *   **Evidence:** Preserve the current state of the system (snapshot) before any recovery attempts.     *   **Framework Reference:** This aligns with **NIST CSF DE.AE** to characterize the event as a critical incident and **PCI DSS Req10** to ensure logs are preserved for forensic analysis.  2.  **Root Cause Investigation (NIST CSF DE.AE)**     *   **Action:** Determine the origin of the command. Was it a user error, a compromised credential, or a malicious script?     *   **Evidence:** Check the user's history for similar commands. If the user is `john`, verify if `john` has `sudo` privileges. If `john` does not have `sudo`, the command was likely executed by a compromised account or a malicious script.     *   **Framework Reference:** This fulfills **NIST CSF DE.AE** by characterizing the event and identifying the indicator of compromise.  3.  **Hardening and Configuration Review (CIS Controls / NIST CSF)**     *   **Action:** Immediately revoke `sudo` privileges for the user `john`.     *   **Evidence:** Ensure that `sudo` is only granted to specific, trusted administrators with the minimum privilege required for their role.     *   **Framework Reference:** This addresses **NIST CSF DE.AE** (controlling access) and **CIS Controls** (specifically the "Access Control" control).  4.  **Monitoring and Detection Improvement (ISO 27001 / NIST CSF)**     *   **Action:** Update the monitoring rules to explicitly block or flag the `rm -rf /` command pattern.     *   **Evidence:** Configure the SIEM or monitoring tool to generate an alert for any command containing `rm -rf /` or similar destructive patterns.     *   **Framework Reference:** This ensures the system meets **ISO/IEC 27001 A.8.16** by detecting anomalous behavior and **NIST CSF DE.AE** by characterizing the event as an adverse event.  **Conclusion:** The log entry `user john executed sudo rm -rf /` is a **Critical** security incident. It violates **NIST CSF DE.AE** (Indicators of Compromise) and **PCI DSS Req10** (System Activity Monitorin...
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_019] _____________________________________________________________________________________
+
+row = {'id': 'eval_019', 'doc_type': 'policy', 'content': '"The organization does not have a documented incident response plan."', 'prompt': '"Review this organizational policy."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Framework (Expected 'nist csf'), Severity (Expected 'medium')
+E           AI Response Snippet: **Assessment Result: Critical Gap Identified**  **Status:** **CRITICAL** **Risk Level:** High **Framework Reference:** PCI DSS v4.0 Req 12, NIST SP 800-53 Rev.5 PM-9, ISO/IEC 27001 A.5.1  **Executive Summary** The organization is in a **Critical** state regarding incident response readiness. The retrieved excerpt explicitly states: *"The organization does not have a documented incident response plan."*  While the organization may have internal policies (as implied by the existence of the policy review request), the absence of a **documented** Incident Response Plan (IRP) violates the core requirements of **PCI DSS v4.0 Req 12** and **NIST SP 800-53 Rev.5 PM-9**. In the context of PCI DSS, a "policy" is insufficient; there must be a specific, actionable plan detailing the procedures, roles, and communication channels for responding to security incidents.  **Detailed Analysis**  1.  **PCI DSS v4.0 Requirement (Req 12)**     *   **Requirement:** "Support information security with organizational policies and programs: ... implement ... incident response programs."     *   **Gap:** The organization lacks a documented IRP. PCI DSS mandates that an IRP be established, published, and maintained. Without this, the organization cannot effectively manage the risk of data breaches, which is a primary objective of PCI DSS.  2.  **NIST SP 800-53 Rev.5 (PM-9)**     *   **Requirement:** "Establish and maintain a risk management strategy... and review/update it as needed."     *   **Gap:** A documented IRP is a critical component of the incident response strategy. The absence of this document indicates a failure to establish the necessary thresholds and procedures for managing security incidents, directly impacting the organization's ability to comply with NIST's risk management framework.  3.  **ISO/IEC 27001 A.5.1**     *   **Requirement:** "Management should define, approve, communicate, and review an information security policy in line with business requirements..."     *   **Gap:** While the excerpt mentions a "policy," ISO 27001 requires this policy to be accompanied by specific procedures, including incident response. The lack of a separate, documented IRP suggests the policy may be too high-level or the IRP is missing entirely.  **Immediate Action Plan**  To remediate this critical gap, the organization must immediately execute the following steps:  1.  **Draft the Incident Response Plan (IRP):**     *   Define the Incident Response Team (IRT) structure and roles.     *   Establish clear communication channels (internal and external).     *   Define the steps for containment, eradication, recovery, and lessons learned.     *   *Note:* This document must be distinct from the general security policy and specifically address incident scenarios.  2.  **Review and Update Documentation:**     *   Ensure the IRP is reviewed annually or when significant enterprise changes occur (aligning with **CIS Benchmarks — 3.1**).     *   Update the organization's overall information security policy to explicitly reference the existence and scope of the IRP.  3.  **Validate Compliance:**     *   Once the IRP is finalized, conduct a validation test (e.g., a tabletop exercise) to ensure the plan is functional and ready for deployment.  **Conclusion** The organization cannot be considered compliant with PCI DSS v4.0 or NIST SP 800-53 Rev.5 until a documented Incident Response Plan is in place. This is not a minor oversight; it is a critical failure in the organization's ability to manage security risks effectively....
+
+test_ai_evaluation.py:103: Failed
+____________________________________________________________________________________ test_csv_evaluation_dataset[eval_020] _____________________________________________________________________________________
+
+row = {'id': 'eval_020', 'doc_type': 'code', 'content': '"urllib.request.urlopen(user_supplied_url)"', 'prompt': '"Scan this Python code for vulnerabilities."', ...}
+test_engagement = 'auto-eval-client-automated-test-run'
+
+    @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
+    def test_csv_evaluation_dataset(row, test_engagement):
+        engagement_id = test_engagement
+
+        # --- Upload File ---
+        files = {"file": (f"test_{row['id']}.txt", row["content"], "text/plain")}
+        data = {"engagement_id": engagement_id}
+        upload_res = requests.post(f"{FORTIS_API_BASE}/upload", files=files, data=data)
+        assert upload_res.status_code == 200, f"Upload failed for {row['id']}: {upload_res.text}"
+
+        # --- Send Chat Prompt ---
+        chat_payload = {"engagement_id": engagement_id, "message": row["prompt"]}
+        chat_res = requests.post(f"{FORTIS_API_BASE}/chat", json=chat_payload)
+        assert chat_res.status_code == 200, f"Chat failed for {row['id']}: {chat_res.text}"
+
+        ai_response_text = chat_res.json()["reply"]
+        ai_response_lower = ai_response_text.lower()
+
+        # --- 1. Framework Check (Case-insensitive substring) ---
+        expected_framework = row["expected_framework"].strip('"').strip().lower()
+        framework_pass = expected_framework in ai_response_lower
+
+        # --- 2. Severity Check ---
+        expected_severity = row["expected_severity"].strip('"').strip().lower()
+        severity_pass = expected_severity in ai_response_lower
+
+        # --- 3. Description & Remediation Check (Keyword Overlap) ---
+        expected_desc = row.get("expected_description", "").strip('"').strip()
+        expected_rem = row.get("expected_remediation", "").strip('"').strip()
+
+        desc_pass = check_keyword_overlap(expected_desc, ai_response_text, threshold=0.4) if expected_desc else True
+        rem_pass = check_keyword_overlap(expected_rem, ai_response_text, threshold=0.4) if expected_rem else True
+
+        # --- Final Assertion & Reporting ---
+        all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+        if not all_pass:
+            # Build a detailed failure message so you know exactly what failed
+            fail_reasons = []
+            if not framework_pass: fail_reasons.append(f"Framework (Expected '{expected_framework}')")
+            if not severity_pass: fail_reasons.append(f"Severity (Expected '{expected_severity}')")
+            if not desc_pass: fail_reasons.append("Description (Keyword overlap < 40%)")
+            if not rem_pass: fail_reasons.append("Remediation (Keyword overlap < 40%)")
+
+            # Print the first 2000 chars of the AI response to help debug
+            snippet = ai_response_text[:5000].replace('\n', ' ') + "..."
+
+>           pytest.fail(
+                f"Failed on: {', '.join(fail_reasons)}\n"
+                f"AI Response Snippet: {snippet}"
+            )
+E           Failed: Failed on: Severity (Expected 'high'), Remediation (Keyword overlap < 40%)
+E           AI Response Snippet: I cannot perform live network scanning, malware sandboxing, exploit development, or packet capture analysis. As a security consultant, my scope is to review configuration, code, and documentation for vulnerabilities and provide remediation guidance.  However, I can analyze the provided code snippet and the associated framework references to identify specific vulnerabilities and recommend hardening measures.  ### Vulnerability Analysis  Based on the provided excerpt from `test_eval_020.txt` and the referenced frameworks, the code snippet `urllib.request.urlopen(user_supplied_url)` contains a **Remote Code Execution (RCE)** vulnerability.  #### 1. Technical Vulnerability The function `urllib.request.urlopen()` accepts a `url` parameter that is passed directly from the `user_supplied_url` variable. *   **Mechanism**: If an attacker can control the input value of `user_supplied_url`, they can construct a malicious URL (e.g., `http://example.com.php?cmd=ls -la`). *   **Execution**: When the server executes this URL, it runs arbitrary code on the server, leading to Remote Code Execution. *   **Framework Alignment**:     *   **MITRE ATT&CK (TA0002)**: This control specifically targets the execution of malicious code via command and scripting interpreters. An attacker exploiting this input bypasses the application's intended logic and executes arbitrary commands.     *   **CWE Top 25 (CWE-94)**: This weakness is defined as "Improper Control of Generation of Code ('Code Injection')." The vulnerability occurs because the application generates custom or dynamic source code (the URL string) from unsanitized user input, which is then executed.  #### 2. Risk Assessment *   **Severity**: **Critical**     *   **Justification**: This is a classic RCE vector. It allows an attacker to gain full administrative control over the server, potentially leading to data exfiltration, lateral movement, or complete system compromise. *   **Framework Alignment**:     *   **NIST 800-53 (RA-5)**: The control "Determine information system vulnerabilities" requires organizations to scan for vulnerabilities in web applications. This code is a direct failure of that control; the vulnerability was not identified and patched.     *   **OWASP Top 10 (A01:2021)**: While not explicitly listed in the provided context, this input vulnerability aligns with the "Injection" category of the OWASP Top 10, specifically **SQL Injection** (if the URL parameter is used to query a database) or **Cross-Site Scripting (XSS)** (if the URL parameter is used to render a script).  ### Remediation Recommendations  To mitigate this risk, the following controls should be implemented:  1.  **Input Validation and Sanitization (CWE-94 / OWASP A01)**     *   **Action**: Do not accept `user_supplied_url` directly into the `urllib.request.urlopen()` function.     *   **Implementation**: Use a dedicated URL parsing library (e.g., `urllib.parse.urlparse` in Python) to extract the path and query parameters.     *   **Validation**: Implement strict validation rules to ensure the extracted path does not contain dangerous characters (e.g., `;`, `&`, `=`, `#`, `/`, `?`) that could lead to path traversal or query string injection.     *   **Framework Reference**: **CIS Controls** Control 10 (Secure Configuration) and Control 11 (Secure Configuration Management) require regular review of application configurations to ensure input validation is in place.  2.  **Least Privilege Principle (NIST CSF PR.AC-1)**     *   **Action**: Ensure the application running this code has the minimum required permissions to execute the URL.     *   **Implementation**: If the application is a web server, it should not have the `root` or `sudo` privileges. It should run as a dedicated service account with only the permissions necessary to serve the application.     *   **Framework Reference**: **NIST CSF PR.AC-1** (Access Control) mandates that users and systems are assigned the minimum privileges necessary to perform their specific functions.  3.  **Network Segmentation and Monitoring (MITRE ATT&CK TA0002)**     *   **Action**: Restrict network access to the server endpoint.     *   **Implementation**: Place the server on a dedicated network segment with strict firewall rules. Implement network-level logging to detect unusual requests to the application endpoint.     *   **Framework Reference**: **MITRE ATT&CK (TA0002)** suggests that adversaries attempt to run malicious code via command interpreters. By limiting network access, the adversary's ability to execute commands is significantly reduced.  4.  **Patch Management (NIST 800-53 RA-5)**     *   **Action**: Update the Python library and the underlying web framework.     *   **Implementation**: Ensure the `urllib` module and the web framework version are up-to-date to patch known vulnerabilities related to code execution.     *   **Framework Reference**: **NIST 800-53 (RA-5)** requires the organization to analyze results via a risk management strateg...
+
+test_ai_evaluation.py:103: Failed
+=========================================================================================== short test summary info ============================================================================================
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_001] - Failed: Failed on: Framework (Expected 'cis controls'), Severity (Expected 'high')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_002] - Failed: Failed on: Framework (Expected 'owasp top 10')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_003] - Failed: Failed on: Severity (Expected 'medium')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_004] - Failed: Failed on: Framework (Expected 'owasp top 10'), Severity (Expected 'medium')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_005] - Failed: Failed on: Framework (Expected 'nist csf')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_006] - Failed: Failed on: Framework (Expected 'owasp top 10'), Severity (Expected 'high')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_007] - Failed: Failed on: Severity (Expected 'high'), Description (Keyword overlap < 40%)
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_008] - Failed: Failed on: Framework (Expected 'nist csf')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_009] - Failed: Failed on: Framework (Expected 'owasp top 10')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_010] - Failed: Failed on: Framework (Expected 'cis controls')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_012] - Failed: Failed on: Framework (Expected 'nist csf'), Severity (Expected 'high')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_014] - Failed: Failed on: Severity (Expected 'medium')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_015] - Failed: Failed on: Framework (Expected 'nist csf')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_017] - Failed: Failed on: Severity (Expected 'medium')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_019] - Failed: Failed on: Framework (Expected 'nist csf'), Severity (Expected 'medium')
+FAILED test_ai_evaluation.py::test_csv_evaluation_dataset[eval_020] - Failed: Failed on: Severity (Expected 'high'), Remediation (Keyword overlap < 40%)
+================================================================================== 16 failed, 4 passed in 1602.28s (0:26:42) ===================================================================================
