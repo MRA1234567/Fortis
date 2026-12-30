@@ -84,3 +84,35 @@ async def condense_query(history: list, message: str, level: str = "standard") -
             "Query condensation failed; using heuristic fallback", exc_info=True
         )
         return heuristic_condense(history, message)
+
+async def expand_query(query: str, level: str = "standard") -> list[str]:
+    """Return a list of query variants for multi-query retrieval."""
+    variants = [query]
+    
+    if level == "full":
+        try:
+            from engine import chat
+            prompt = (
+                "You are a search query expander. Given a user query, generate 2 additional "
+                "search queries that use different terminology but seek the same information. "
+                "Return ONLY a JSON list of strings, e.g. [\"query1\", \"query2\"]. "
+                f"Original query: {query}"
+            )
+            reply = await chat(
+                [{"role": "system", "content": "You are a helpful assistant."}, {"role": "user", "content": prompt}],
+                temperature=0.0,
+                json_mode=True,
+            )
+            import json
+            expanded = json.loads(reply)
+            if isinstance(expanded, list) and len(expanded) >= 1:
+                variants.extend(expanded[:2])
+        except Exception:
+            pass
+            
+    # Heuristic fallback for all tiers
+    if len(variants) == 1:
+        variants.append(f"{query} compliance control")
+        variants.append(f"{query} security vulnerability")
+        
+    return list(set(variants))

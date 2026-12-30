@@ -104,14 +104,13 @@ def _extract_plaintext(path: str) -> str:
         return f.read()
 
 
+_HEADING_RE = re.compile(r'^(#{1,6}\s+|Section\s+\d+(\.\d+)*|\d+\.\d+\s+)')
+
 def chunk_text(
     text: str,
     chunk_size_tokens: int = None,
     overlap_tokens: int = None,
 ) -> List[str]:
-    """Token-aware sliding-window chunking. Splits on paragraph boundaries
-    where possible so config/code blocks aren't cut mid-statement, falling
-    back to a hard token split for very long paragraphs."""
     chunk_size_tokens = chunk_size_tokens or settings.chunk_size_tokens
     overlap_tokens = overlap_tokens or settings.chunk_overlap_tokens
 
@@ -126,9 +125,15 @@ def chunk_text(
 
     for para in paragraphs:
         para_tokens = count_tokens(para)
+        
+        # Heading-aware: force chunk boundary if paragraph is a heading
+        is_heading = bool(_HEADING_RE.match(para.strip()))
+        
+        if is_heading and current:
+            flush()
+            current, current_tokens = [], 0
 
         if para_tokens > chunk_size_tokens:
-            # hard-split oversized paragraph by character-width approximation
             flush()
             current, current_tokens = [], 0
             chunk_chars = tokens_to_chars(chunk_size_tokens)
@@ -140,7 +145,6 @@ def chunk_text(
 
         if current_tokens + para_tokens > chunk_size_tokens:
             flush()
-            # start new chunk with overlap from tail of previous chunk
             overlap_text = ""
             if chunks:
                 overlap_chars = tokens_to_chars(overlap_tokens)

@@ -210,3 +210,16 @@ def _flatten(result: Dict) -> List[Dict]:
     for doc, meta, dist in zip(docs, metas, dists):
         out.append({"text": doc, "metadata": meta, "distance": dist})
     return out
+
+def get_adjacent_chunks(engagement_id: str, filename: str, chunk_index: int, window: int = 1) -> List[str]:
+    """Retrieve the target chunk and its neighbors for expanded context."""
+    try:
+        all_chunks = get_document_chunks(engagement_id, filename)
+        if not all_chunks or chunk_index < 0 or chunk_index >= len(all_chunks):
+            return []
+        
+        start = max(0, chunk_index - window)
+        end = min(len(all_chunks), chunk_index + window + 1)
+        return all_chunks[start:end]
+    except Exception:
+        return []
