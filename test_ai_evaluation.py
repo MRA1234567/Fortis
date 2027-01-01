@@ -36,6 +36,21 @@ def load_test_cases():
         reader = csv.DictReader(f)
         return [row for row in reader if row.get('id')]
 
+TOTAL_CASES = 20
+PROCESSED_CASES = 0
+PASSED_CASES = 0
+FAILED_CASES = 0
+
+def calculate_classification_metrics():
+    accuracy = PASSED_CASES / TOTAL_CASES
+
+    print("\n========== Classification Metrics ==========")
+    print(f"Total cases: {TOTAL_CASES}")
+    print(f"Passed cases: {PASSED_CASES}")
+    print(f"Failed cases: {FAILED_CASES}")
+    print(f"Accuracy: {accuracy:.4f} ({accuracy:.2%})")
+    print("============================================")
+
 @pytest.fixture
 def test_engagement():
     engagement_payload = {
@@ -55,6 +70,7 @@ def test_engagement():
 
 @pytest.mark.parametrize("row", load_test_cases(), ids=lambda row: row['id'])
 def test_csv_evaluation_dataset(row, test_engagement):
+    global PROCESSED_CASES, PASSED_CASES, FAILED_CASES
     engagement_id = test_engagement
     
     # --- Upload File ---
@@ -88,6 +104,17 @@ def test_csv_evaluation_dataset(row, test_engagement):
     
     # --- Final Assertion & Reporting ---
     all_pass = framework_pass and severity_pass and desc_pass and rem_pass
+
+    PROCESSED_CASES = PROCESSED_CASES + 1
+
+    if all_pass:
+        PASSED_CASES = PASSED_CASES + 1
+    else:
+        FAILED_CASES = FAILED_CASES + 1
+
+    # Print metrics after the final test case.
+    if PROCESSED_CASES == TOTAL_CASES:
+        calculate_classification_metrics()
     
     if not all_pass:
         # Build a detailed failure message so you know exactly what failed
